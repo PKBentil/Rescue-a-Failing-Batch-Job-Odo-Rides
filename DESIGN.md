@@ -19,6 +19,7 @@ Each change went on its own branch and was merged into `develop` through a pull 
 | `build/junit` | Tests that lock in today's correct output, added *before* restructuring |
 | `refactor/structure` | Packages, sealed trip types, fail-loud parsing (D6, D7) |
 | `docs/design` | This document, the full diagnosis and the final evidence |
+| `feature/duplicate-trip-guard` | The improvement beyond the brief (section 9) |
 
 Fixing and restructuring were kept apart on purpose. The concurrency fix is a small diff that
 can be reviewed on its own, its before/after evidence comes from the unmodified harness, and
@@ -135,10 +136,11 @@ and still get compiler checking.
 
 ```
 domain/     Trip, StandardTrip, PoolTrip, Settlement      the business data, all immutable
-exception/  InvalidTripRecordException, SettlementFailedException
+exception/  InvalidTripRecordException, SettlementFailedException, DuplicateTripException
 parser/     TripParser                                    text to Trip, or a reason why not
 policy/     EarningsPolicy                                Odo's pay rules, and nothing else
-service/    SettlementEngine, SettlementAccumulator       parallel settlement
+service/    SettlementEngine, SettlementAccumulator,      parallel settlement, no trip paid twice
+            TripRegister
 source/     TripLogSource and implementations             where the logs come from
 report/     SettlementReport                              the exact report finance uses
 cli/        BatchTally, StressHarness, SampleDataGenerator
@@ -199,6 +201,7 @@ The brief requires the report to stay as it was. Three things guarantee that:
 | `SettlementEngineTest` | Hand-checked totals; unknown type, damaged line and unreadable log each fail the whole settlement with file and line; readers closed even on failure (D4, D6, D7) |
 | `EarningsPolicyTest` | 80% and 70%, rounded down per trip; overflow throws |
 | `TripParserTest` | Valid lines parse; seven kinds of damaged line are rejected with a specific reason |
+| `DuplicateTripGuardTest` | A trip logged twice, in one log or two, fails the settlement and names both places, the same way on 16 threads every time |
 
 Race conditions are intermittent, so the concurrency test repeats each thread count rather than
 running once. The first version of these tests was also run against the starter code, where 5 of 6
@@ -218,3 +221,52 @@ dependencies that add nothing essential.
   only real changes.
 - Business-only output (`SettlementReport`) and diagnostics (`System.err` on failure) are kept
   separate, and no class below `cli/` prints anything.
+
+## 9. Improvement beyond the brief: no trip is paid twice
+
+**The risk.** Every fix so far makes sure each trip in the logs is counted exactly once. None of them
+asks whether the logs themselves contain the same trip twice. That happens in practice: a phone app
+retries an upload, an hour's log is re-sent, or someone re-runs an export into the folder. The
+original program, and the corrected code before this change, paid such a trip twice without a word:
+[evidence/duplicate-trip/before.txt](evidence/duplicate-trip/before.txt) shows one repeated trip
+quietly adding 3,570 pesewas to DRIVER_02's pay, in a report that looks exactly like a correct one.
+The original even hid the second copy of a pool trip from its own notes (they were de-duplicated by
+text) while still adding its fare and its pay.
+
+Overpaying is the mirror image of the underpayment the founder asked about: money Odo cannot easily
+get back, and a total that no longer matches the number of trips taken. It was chosen as the
+improvement because it closes the last way, found in this work, for a wrong total to look right.
+
+**Decision.** A trip ID identifies one trip. The engine records where each ID was first seen (log and
+line) and fails the whole settlement if it appears again, with a message naming both places:
+
+```
+trip T042-17 appears more than once, at data\trips_042_h17.log line 17 and at data\trips_099_h14.log line 61; it would be paid twice
+```
+
+([evidence/duplicate-trip/after.txt](evidence/duplicate-trip/after.txt)). It is the same
+fail-loudly rule as section 3: refusing to pay is safer than paying twice, and the message tells the
+operator exactly which log to remove.
+
+**How it fits the concurrency design.** It keeps thread confinement intact:
+- Each worker has its own `TripRegister` for its log and catches a repeat inside that log at once.
+- The worker returns it with its settlement (`LogSettlement`). The calling thread then merges the
+  registers one log at a time, in the logs' sorted order, and catches a repeat across logs.
+- Nothing is shared between workers, so no locks are needed. Because the merge order is fixed, the
+  message is the same whatever order the workers finish in. `DuplicateTripGuardTest` checks this
+  20 times on 16 threads.
+
+`DuplicateTripException` extends `SettlementFailedException`, so the command line needs no change;
+callers that want to treat duplicates differently (for example, to quarantine the re-sent log) can
+catch it and read `tripId()`.
+
+**What it costs.** One map entry per trip (9,000 for the sample day), checked in constant time.
+The stress harness speed is unchanged.
+
+**What it does not change.** The sample data has no repeated trip IDs (checked: 9,000 IDs,
+9,000 distinct), so the report is still identical to the golden file. The stress harness still shows
+0 wrong ([evidence/duplicate-trip/stress-200x16.txt](evidence/duplicate-trip/stress-200x16.txt)).
+
+**Alternative considered:** silently skip the second copy. Rejected because the two copies might
+not be identical. If the fare or driver differs, the program cannot know which one is right, and
+choosing one would be guessing with someone's pay. A person has to look.
