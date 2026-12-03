@@ -1,0 +1,24 @@
+Corrected code before the duplicate-trip guard (develop), on the sample data with one trip logged twice:
+line 17 of trips_042_h17.log copied to the end of trips_099_h14.log, as a re-sent or replayed log would do.
+
+$ sed -n 17p data/trips_042_h17.log >> data/trips_099_h14.log      # DRIVER_02,T042-17,STANDARD,4463
+$ java -jar target/odo-rides.jar run
+Earnings per driver (pesewas):
+  DRIVER_01: 2603875
+  DRIVER_02: 2806626
+  DRIVER_03: 2679341
+  DRIVER_04: 2558225
+  DRIVER_05: 2557303
+  DRIVER_06: 2698367
+  DRIVER_07: 2757141
+  DRIVER_08: 2688590
+  DRIVER_09: 2898213
+  DRIVER_10: 2478303
+  DRIVER_11: 2619945
+  DRIVER_12: 2618707
+Pool fares collected: 2916834 (662 pool trips)
+Total paid to drivers: 31964636
+exit code: 0
+
+DRIVER_02 is paid 2806626 instead of 2803056: 3570 pesewas (80% of 4463) too much, for a trip that
+happened once. The report looks exactly like a correct one and nothing warns anyone.

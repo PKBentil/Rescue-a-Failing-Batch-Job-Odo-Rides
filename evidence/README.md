@@ -47,6 +47,17 @@ recomputation of the sample data. `SettlementReportGoldenTest` fails the build i
 | [Before](delivery-line/before.txt) | A `DELIVERY` line is skipped without a word. The harness still reports "50 correct", because nothing anywhere notices the missing trip. The driver is paid 0 for it. |
 | [After](delivery-line/after.txt) | `Settlement failed, no totals were produced: data\trips_042_h17.log line 61: unknown trip type 'DELIVERY'`, exit code 1. |
 
+## A trip logged twice (the improvement)
+
+| | Result |
+|---|---|
+| [Before](duplicate-trip/before.txt) | Trip `T042-17` copied into a second log is paid twice. DRIVER_02 gets 3,570 pesewas too much, exit code 0, and the report looks normal. |
+| [After](duplicate-trip/after.txt) | `trip T042-17 appears more than once, at data\trips_042_h17.log line 17 and at data\trips_099_h14.log line 61; it would be paid twice`, no report, exit code 1. |
+
+On the real sample data the guard changes nothing: [200 × 16](duplicate-trip/stress-200x16.txt) is still
+0 wrong, and the report is identical to the golden file. With the guard's tests the suite has 55 tests,
+0 failures.
+
 ## Automated tests
 
 [after/mvn-test.txt](after/mvn-test.txt): 31 tests, 0 failures. When the first regression tests were added

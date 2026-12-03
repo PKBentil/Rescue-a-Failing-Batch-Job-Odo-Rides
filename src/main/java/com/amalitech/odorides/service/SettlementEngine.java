@@ -34,14 +34,17 @@ public final class SettlementEngine {
     }
 
     public Settlement settle(TripLogSource source) throws SettlementFailedException {
-        List<Callable<Settlement>> tasks = listLogs(source).stream()
-                .<Callable<Settlement>>map(log -> () -> settleLog(log))
+        List<Callable<LogSettlement>> tasks = listLogs(source).stream()
+                .<Callable<LogSettlement>>map(log -> () -> settleLog(log))
                 .toList();
 
         SettlementAccumulator day = new SettlementAccumulator();
+        TripRegister tripsToday = new TripRegister();
         try (ExecutorService workers = Executors.newFixedThreadPool(threads)) {
-            for (Future<Settlement> logResult : workers.invokeAll(tasks)) {
-                day.addSettlement(logResult.get());
+            for (Future<LogSettlement> logResult : workers.invokeAll(tasks)) {
+                LogSettlement settledLog = logResult.get();
+                tripsToday.recordAll(settledLog.trips());
+                day.addSettlement(settledLog.settlement());
             }
         } catch (ExecutionException workerFailed) {
             throw asSettlementFailure(workerFailed.getCause());
@@ -52,8 +55,9 @@ public final class SettlementEngine {
         return day.toSettlement();
     }
 
-    private Settlement settleLog(TripLog log) throws SettlementFailedException {
+    private LogSettlement settleLog(TripLog log) throws SettlementFailedException {
         SettlementAccumulator logTally = new SettlementAccumulator();
+        TripRegister tripsInLog = new TripRegister();
         int lineNumber = 0;
         try (BufferedReader reader = log.open()) {
             String line;
@@ -63,6 +67,7 @@ public final class SettlementEngine {
                     continue;
                 }
                 Trip trip = parser.parse(line);
+                tripsInLog.record(trip.tripId(), log.name() + " line " + lineNumber);
                 logTally.addTrip(trip, policy.driverSharePesewas(trip));
             }
         } catch (InvalidTripRecordException badLine) {
@@ -72,7 +77,7 @@ public final class SettlementEngine {
             throw new SettlementFailedException(
                     "could not read " + log.name() + ": " + unreadable.getMessage(), unreadable);
         }
-        return logTally.toSettlement();
+        return new LogSettlement(logTally.toSettlement(), tripsInLog);
     }
 
     private static List<TripLog> listLogs(TripLogSource source) throws SettlementFailedException {

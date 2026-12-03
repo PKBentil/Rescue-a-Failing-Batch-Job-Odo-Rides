@@ -1,0 +1,9 @@
+With the duplicate-trip guard, same data (trip T042-17 logged twice):
+
+$ java -jar target/odo-rides.jar run
+Settlement failed, no totals were produced: trip T042-17 appears more than once, at data\trips_042_h17.log line 17 and at data\trips_099_h14.log line 61; it would be paid twice
+exit code: 1
+
+No report is printed, so the trip cannot be paid twice. The message names both places, so whoever
+runs the job can see which log was re-sent. On the real sample data (no duplicates) the report is
+unchanged and the stress harness still shows 0 wrong.

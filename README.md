@@ -33,8 +33,9 @@ java -jar target/odo-rides.jar generate
 ```
 
 If any log cannot be read or contains a line that is not a valid trip, `run` prints which
-file and line, produces **no** totals, and exits with code 1. A partial report would mean a
-driver is paid the wrong amount.
+file and line, produces **no** totals, and exits with code 1. The same happens if one trip ID
+appears twice (for example, a log that was re-sent): the message names both places. A partial or
+double-counted report would mean a driver is paid the wrong amount.
 
 ## Tests
 
@@ -49,16 +50,17 @@ mvn test
 | `SettlementEngineTest` | Hand-checked totals; a bad line or unreadable log fails the whole settlement and says where; readers are closed even on failure |
 | `EarningsPolicyTest` | 80% / 70% with per-trip rounding down; overflow fails instead of wrapping |
 | `TripParserTest` | Valid lines parse; unknown trip types and damaged lines are rejected with a reason |
+| `DuplicateTripGuardTest` | A trip logged twice fails the settlement and names both places, so it is never paid twice |
 
 ## Code layout
 
 ```
 src/main/java/com/amalitech/odorides/
 ├── domain/      the business data: Trip (sealed), StandardTrip, PoolTrip, Settlement
-├── exception/   InvalidTripRecordException, SettlementFailedException
+├── exception/   InvalidTripRecordException, SettlementFailedException, DuplicateTripException
 ├── parser/      TripParser: one log line into a Trip
 ├── policy/      EarningsPolicy: the driver's share of each kind of trip
-├── service/     SettlementEngine: settles the logs in parallel
+├── service/     SettlementEngine: settles the logs in parallel and refuses repeated trips
 ├── source/      TripLogSource and its directory, counting and (in tests) in-memory versions
 ├── report/      SettlementReport: the report finance pays from
 └── cli/         BatchTally (entry point), StressHarness, SampleDataGenerator
