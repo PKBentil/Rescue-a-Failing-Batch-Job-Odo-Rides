@@ -1,4 +1,4 @@
-﻿run 0: grand 23171005 (expected 31961066), pool fares 2122578 (expected 2916834), pool settlement notes 420 (expected 662), a worker thread crashed
+run 0: grand 23171005 (expected 31961066), pool fares 2122578 (expected 2916834), pool settlement notes 420 (expected 662), a worker thread crashed
 run 1: grand 26089296 (expected 31961066), pool fares 2459256 (expected 2916834), pool settlement notes 501 (expected 662), a worker thread crashed
 run 2: grand 31457590 (expected 31961066), pool fares 2904077 (expected 2916834), pool settlement notes 583 (expected 662)
 run 3: grand 31519444 (expected 31961066), pool fares 2913356 (expected 2916834), pool settlement notes 565 (expected 662)

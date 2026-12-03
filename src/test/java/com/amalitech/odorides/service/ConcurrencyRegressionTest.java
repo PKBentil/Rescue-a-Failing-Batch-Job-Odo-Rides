@@ -13,17 +13,19 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConcurrencyRegressionTest {
     private static final Path DATA = Path.of("data");
     private static final int RUNS_PER_THREAD_COUNT = 25;
-    private static final int LOG_FILES_IN_SAMPLE_DATA = 150;
 
     @ParameterizedTest(name = "{0} threads, " + RUNS_PER_THREAD_COUNT + " runs")
     @ValueSource(ints = {1, 4, 16, 32})
     void everyRunMatchesTheExpectedSettlementAndClosesEveryLog(int threads) throws Exception {
         Expected expected = Expected.load(DATA.resolve("EXPECTED.txt"));
         SettlementEngine engine = new SettlementEngine(new TripParser(), new EarningsPolicy(), threads);
+        int logsInSampleData = new DirectoryTripLogSource(DATA).logs().size();
+        assertTrue(logsInSampleData > 0, "the sample data folder has no logs");
 
         for (int run = 1; run <= RUNS_PER_THREAD_COUNT; run++) {
             CountingTripLogSource logs = new CountingTripLogSource(new DirectoryTripLogSource(DATA));
@@ -34,7 +36,7 @@ class ConcurrencyRegressionTest {
             assertEquals(expected.grandTotal(), settlement.totalPaidToDriversPesewas(), where + "total paid to drivers");
             assertEquals(expected.poolFares(), settlement.poolFaresPesewas(), where + "pool fares collected");
             assertEquals(expected.poolNotes(), settlement.poolTripCount(), where + "pool settlement notes");
-            assertEquals(LOG_FILES_IN_SAMPLE_DATA, logs.readersOpened(), where + "one reader per log");
+            assertEquals(logsInSampleData, logs.readersOpened(), where + "one reader per log");
             assertEquals(logs.readersOpened(), logs.readersClosed(), where + "readers left open");
         }
     }
