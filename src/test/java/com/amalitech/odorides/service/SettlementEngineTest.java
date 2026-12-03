@@ -1,5 +1,6 @@
 package com.amalitech.odorides.service;
 
+import com.amalitech.odorides.domain.PoolTrip;
 import com.amalitech.odorides.domain.Settlement;
 import com.amalitech.odorides.exception.InvalidTripRecordException;
 import com.amalitech.odorides.exception.SettlementFailedException;
@@ -37,9 +38,9 @@ class SettlementEngineTest {
         assertEquals(9978, settlement.totalPaidToDriversPesewas());
         assertEquals(8241, settlement.poolFaresPesewas());
         assertEquals(Set.of(
-                        "Pool trip T2 for DRIVER_02: fare 6741, driver share 70%",
-                        "Pool trip T3 for DRIVER_01: fare 1500, driver share 70%"),
-                settlement.poolNotes());
+                        new PoolTrip("DRIVER_02", "T2", 6741),
+                        new PoolTrip("DRIVER_01", "T3", 1500)),
+                settlement.poolTrips());
     }
 
     @Test

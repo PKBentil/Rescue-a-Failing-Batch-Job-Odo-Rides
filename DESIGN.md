@@ -89,7 +89,7 @@ wrong, as the last new trip type did.
 | Place | What it decides for each trip type |
 |---|---|
 | `EarningsPolicy.driverSharePesewas` | The driver's share |
-| `SettlementAccumulator.addTrip` | What the trip adds to the reports (pool fares and notes, or nothing extra) |
+| `SettlementAccumulator.asPoolTrip` | Whether the trip counts towards the pool figures in the report |
 
 Because the compiler knows every permitted type, a `switch` without `default` must cover all
 of them. **Adding `DeliveryTrip` to `permits` makes the build fail at every one of these
@@ -103,7 +103,7 @@ EarningsPolicy.java: error: the switch expression does not cover all possible in
 and, once a delivery pay rule was added, the second place:
 
 ```
-SettlementAccumulator.java: error: the switch statement does not cover all possible input values
+SettlementAccumulator.java: error: the switch expression does not cover all possible input values
 ```
 
 A `default -> 0` branch would have compiled and paid deliveries nothing, which is precisely the
@@ -166,6 +166,17 @@ classes (the *composition root*). Everything else receives what it needs through
 **Instrumentation kept out of production code.** The original counted readers with static fields
 inside the file-opening code. `CountingTripLogSource` is a decorator: it wraps any source and adds
 counting without the real source knowing.
+
+**Numbers in the service, words in the report.** A `Settlement` holds the pool trips themselves, and
+the pool fares and pool-trip count are worked out from them. The service never builds display text;
+only `SettlementReport` turns numbers into words. In `SettlementAccumulator`, `asPoolTrip` answers
+"is this a pool trip?" with a value for every trip type, so a standard trip's answer is visible in
+the code rather than an empty branch, and a new trip type still fails to compile there.
+
+**Configuration.** The data folder and the `run` thread count default to what the original used
+(`data`, 8 threads) and can be changed with `-Dodo.data=<folder>` and `-Dodo.threads=<n>`, so the job
+is not tied to the folder it is started from. An unknown command or a bad number prints a usage
+message and exits with code 2, so a typo such as `stres` cannot quietly run a settlement instead.
 
 **Immutability.** Trips and settlements are records. Their compact constructors validate input
 (no blank ids, no negative fares) and make defensive copies of collections, so an invalid trip

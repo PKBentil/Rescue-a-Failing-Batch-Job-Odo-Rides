@@ -5,10 +5,10 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
-public record Settlement(SortedMap<String, Long> earningsByDriver, long poolFaresPesewas, Set<String> poolNotes) {
+public record Settlement(SortedMap<String, Long> earningsByDriver, Set<PoolTrip> poolTrips) {
     public Settlement {
         earningsByDriver = Collections.unmodifiableSortedMap(new TreeMap<>(earningsByDriver));
-        poolNotes = Set.copyOf(poolNotes);
+        poolTrips = Set.copyOf(poolTrips);
     }
 
     public long totalPaidToDriversPesewas() {
@@ -19,7 +19,15 @@ public record Settlement(SortedMap<String, Long> earningsByDriver, long poolFare
         return total;
     }
 
+    public long poolFaresPesewas() {
+        long total = 0;
+        for (PoolTrip pool : poolTrips) {
+            total = Math.addExact(total, pool.farePesewas());
+        }
+        return total;
+    }
+
     public int poolTripCount() {
-        return poolNotes.size();
+        return poolTrips.size();
     }
 }
