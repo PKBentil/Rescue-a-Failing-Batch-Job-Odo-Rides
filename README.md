@@ -1,42 +1,72 @@
 # Odo Rides: Daily Driver Settlement
 
-Starter repository for the **Java Advanced** applied lab. Read the lab brief
-alongside this repository; it explains the business, what you must deliver, and how
-your work is assessed.
+The end-of-day job that reads the day's trip logs and works out what each driver earned, so
+finance can pay them. A driver keeps 80% of a standard ride's fare and 70% of a pool ride's
+fare, worked out per trip in pesewas and rounded down.
 
-## What this is
+The starter version was wrong under load, crashed now and then, and leaked a file handle for
+every log it read. This version fixes those defects and reports exactly what the original
+reported. See [DIAGNOSIS.md](DIAGNOSIS.md) for what was wrong and the stress-harness evidence
+in [evidence/](evidence/).
 
-This is the settlement job that reads the day's trip logs and totals what each driver earned, at different shares for standard and pool rides. It passes casual use, but under load it is unreliable: the totals are
-sometimes wrong, now and then it crashes, and it leaks resources the longer it runs.
-Your job is to work out why, fix it properly, and prove it is fixed, without changing
-what it reports.
+## Building and running
 
-## Running it
-
-Plain Java, no external dependencies. You need JDK 21. Sample data is already in `data/`.
+You need JDK 21 and Maven 3.9+. Sample data is already in `data/`.
 
 ```bash
-javac -d target/classes src/main/java/BatchTally.java
+# compile, run all tests, and build target/odo-rides.jar
+mvn clean package
 
-# run the job once and print the driver earnings
-java -cp target/classes BatchTally run
+# settle the day's logs and print the earnings report
+java -jar target/odo-rides.jar run
 
-# reproduce the failures: runs the job many times and compares each result
-# with the known correct answer (default 200 runs on 16 threads)
-java -cp target/classes BatchTally stress
-java -cp target/classes BatchTally stress 500 8     # runs, then threads
+# stress harness: settle many times and compare each result with data/EXPECTED.txt
+# (default 200 runs on 16 threads)
+java -jar target/odo-rides.jar stress
+java -jar target/odo-rides.jar stress 500 32     # runs, then threads
 
 # regenerate the sample data (optional; rewrites data/ and the expected answer)
-java -cp target/classes BatchTally generate
+java -jar target/odo-rides.jar generate
 ```
 
-Run `stress` first, before changing anything. It is your evidence: note how many runs
-come out wrong, how many had a worker thread crash, and the count of log readers opened
-and closed. Run it again after each fix.
+If any log cannot be read or contains a line that is not a valid trip, `run` prints which
+file and line, produces **no** totals, and exits with code 1. A partial report would mean a
+driver is paid the wrong amount.
 
-## What to hand in
+## Tests
 
-See the lab brief: DIAGNOSIS.md, committed before your first code change and using the
-stress results as evidence; a corrected version that is right under load, with before and
-after stress results; a short design rationale; and one improvement. You will talk
-through your work in a live review.
+```bash
+mvn test
+```
+
+| Test | What it guarantees |
+|---|---|
+| `SettlementReportGoldenTest` | The report matches the approved output character for character |
+| `ConcurrencyRegressionTest` | 25 runs each on 1, 4, 16 and 32 threads all match `EXPECTED.txt`, and every log reader is closed |
+| `SettlementEngineTest` | Hand-checked totals; a bad line or unreadable log fails the whole settlement and says where; readers are closed even on failure |
+| `EarningsPolicyTest` | 80% / 70% with per-trip rounding down; overflow fails instead of wrapping |
+| `TripParserTest` | Valid lines parse; unknown trip types and damaged lines are rejected with a reason |
+
+## Code layout
+
+```
+src/main/java/com/amalitech/odorides/
+├── domain/      the business data: Trip (sealed), StandardTrip, PoolTrip, Settlement
+├── exception/   InvalidTripRecordException, SettlementFailedException
+├── parser/      TripParser: one log line into a Trip
+├── policy/      EarningsPolicy: the driver's share of each kind of trip
+├── service/     SettlementEngine: settles the logs in parallel
+├── source/      TripLogSource and its directory, counting and (in tests) in-memory versions
+├── report/      SettlementReport: the report finance pays from
+└── cli/         BatchTally (entry point), StressHarness, SampleDataGenerator
+```
+
+### Adding a new trip type (for example deliveries)
+
+1. Create a record implementing `Trip` in `domain/` and add it to `Trip`'s `permits` list.
+2. Build. The compiler now reports every place that must decide how the new type is handled
+   (its pay rule in `EarningsPolicy`, what it adds to the reports in `SettlementAccumulator`).
+   Fix each one; none can be missed.
+3. Add its log code to `TripParser`. Until you do, any log containing the new type fails
+   settlement loudly with the file and line, rather than leaving the trip out.
+4. Add tests for its pay rule and parsing.
