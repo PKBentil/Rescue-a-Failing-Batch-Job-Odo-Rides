@@ -1,5 +1,9 @@
 # Stress-harness evidence
 
+**Which folder is authoritative:** [after/](after/) holds the final results. [before/](before/) is the
+starter code. [after-fix1/](after-fix1/) and [after-fix2/](after-fix2/) are historical stages kept to show
+what each fix did on its own; each has a one-line README saying so.
+
 Every file in this folder is unedited output from the provided stress harness (`stress [runs] [threads]`),
 which settles the sample data repeatedly and compares each result with the independently generated answer
 in `data/EXPECTED.txt`: total paid to drivers **31,961,066** pesewas, pool fares **2,916,834**, **662** pool
@@ -55,8 +59,7 @@ recomputation of the sample data. `SettlementReportGoldenTest` fails the build i
 | [After](duplicate-trip/after.txt) | `trip T042-17 appears more than once, at data\trips_042_h17.log line 17 and at data\trips_099_h14.log line 61; it would be paid twice`, no report, exit code 1. |
 
 On the real sample data the guard changes nothing: [200 × 16](duplicate-trip/stress-200x16.txt) is still
-0 wrong, and the report is identical to the golden file. With the guard's tests the suite has 55 tests,
-0 failures.
+0 wrong, and the report is identical to the golden file. The full suite now has 62 tests, 0 failures.
 
 ## Automated tests
 

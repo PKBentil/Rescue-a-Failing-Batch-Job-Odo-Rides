@@ -30,12 +30,16 @@ java -jar target/odo-rides.jar stress 500 32     # runs, then threads
 
 # regenerate the sample data (optional; rewrites data/ and the expected answer)
 java -jar target/odo-rides.jar generate
+
+# settle logs from another folder, or on a different number of threads (defaults: data, 8)
+java -Dodo.data=/path/to/logs -Dodo.threads=4 -jar target/odo-rides.jar run
 ```
 
 If any log cannot be read or contains a line that is not a valid trip, `run` prints which
 file and line, produces **no** totals, and exits with code 1. The same happens if one trip ID
 appears twice (for example, a log that was re-sent): the message names both places. A partial or
-double-counted report would mean a driver is paid the wrong amount.
+double-counted report would mean a driver is paid the wrong amount. An unknown command or an invalid
+number prints the usage and exits with code 2.
 
 ## Tests
 
@@ -50,6 +54,7 @@ mvn test
 | `SettlementEngineTest` | Hand-checked totals; a bad line or unreadable log fails the whole settlement and says where; readers are closed even on failure |
 | `EarningsPolicyTest` | 80% / 70% with per-trip rounding down; overflow fails instead of wrapping |
 | `TripParserTest` | Valid lines parse; unknown trip types and damaged lines are rejected with a reason |
+| `BatchTallyArgumentsTest` | Invalid run or thread counts give a clear usage error, not a stack trace |
 | `DuplicateTripGuardTest` | A trip logged twice fails the settlement and names both places, so it is never paid twice |
 
 ## Code layout
