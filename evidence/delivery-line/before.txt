@@ -1,0 +1,11 @@
+Original starter program (main branch), sample data plus one extra line for a trip type it does not know.
+Run on 1 thread so the race conditions cannot interfere: this shows the unknown-type defect on its own.
+
+$ echo "DRIVER_05,T042-61,DELIVERY,2500" >> data/trips_042_h17.log
+$ java -cp out BatchTally stress 50 1
+--- 50 runs on 1 threads: 0 wrong, 0 with a crashed worker, 50 correct
+--- log readers opened: 7500, closed: 0
+
+Every run reports "correct", yet DRIVER_05 was paid nothing for the 2500-pesewa delivery:
+the if STANDARD / else if POOL chain has no else, so the line was skipped without a word.
+Nothing in the output hints that a trip was ignored.
