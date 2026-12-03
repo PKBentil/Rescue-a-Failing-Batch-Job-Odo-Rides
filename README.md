@@ -6,8 +6,11 @@ fare, worked out per trip in pesewas and rounded down.
 
 The starter version was wrong under load, crashed now and then, and leaked a file handle for
 every log it read. This version fixes those defects and reports exactly what the original
-reported. See [DIAGNOSIS.md](DIAGNOSIS.md) for what was wrong and the stress-harness evidence
-in [evidence/](evidence/).
+reported.
+
+- [DIAGNOSIS.md](DIAGNOSIS.md): what was wrong, why it was intermittent, and the risk to Odo
+- [DESIGN.md](DESIGN.md): the design decisions and how to add a new trip type safely
+- [evidence/](evidence/README.md): stress-harness results before and after the fixes
 
 ## Building and running
 
