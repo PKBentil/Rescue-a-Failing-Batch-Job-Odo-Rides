@@ -1,0 +1,9 @@
+Corrected program, same data: sample data plus one extra line for a trip type it does not know.
+
+$ echo "DRIVER_05,T042-61,DELIVERY,2500" >> data/trips_042_h17.log
+$ java -jar target/odo-rides.jar run
+Settlement failed, no totals were produced: data\trips_042_h17.log line 61: unknown trip type 'DELIVERY'
+exit code: 1
+
+No report is printed, so nobody can be paid from incomplete totals. The message names the file and line,
+and the non-zero exit code lets a scheduler or script detect the failure.

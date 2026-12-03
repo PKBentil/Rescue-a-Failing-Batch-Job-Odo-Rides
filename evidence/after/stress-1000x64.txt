@@ -1,0 +1,2 @@
+--- 1000 runs on 64 threads: 0 wrong, 0 with a crashed worker, 1000 correct
+--- log readers opened: 150000, closed: 150000
